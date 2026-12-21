@@ -31,7 +31,8 @@
   <div id="invite" hidden>
     <h1><span id="who"></span> invited you to Highlights</h1>
     <p>Highlights is an iPhone app for keeping your favorite photos, beautifully, and sharing them with close friends and family.</p>
-    <p class="muted">Highlights is in a small test with friends right now, so ask <span id="who2"></span> to add you to the beta. Once it’s installed, come back here and open their profile.</p>
+    <p class="muted">Highlights is in a small test with friends right now, so ask <span id="who2"></span> to add you to the beta.</p>
+    <p class="muted"><strong>After installing, open this link again</strong> (or tap the button below) and sign in.<span id="instant" hidden> You’ll be friends with <span id="who4"></span> straight away.</span></p>
     <div class="actions">
       <!-- The app's own scheme: a tamago.studio link tapped on a tamago.studio page stays in Safari. -->
       <a class="button" id="open" href="/">Open <span id="who3"></span> in Highlights</a>
@@ -50,13 +51,21 @@
 </main>
 <script>
   // Invite links look like /u/<username>; GitHub Pages serves this page for them.
-  const match = location.pathname.match(/^\/u\/([a-z0-9._]{3,30})\/?$/i);
+  // A link shared from the app also carries a private invite code (?i=…) that makes the two
+  // of you friends when it's opened in Highlights; the button passes it along.
+  const match = location.pathname.match(/^\/u\/([a-z0-9._]{1,30})\/?$/i);
+  const code = (new URLSearchParams(location.search).get("i") || "").toLowerCase();
   if (match) {
     const handle = "@" + match[1].toLowerCase();
     document.getElementById("who").textContent = handle;
     document.getElementById("who2").textContent = handle;
     document.getElementById("who3").textContent = handle;
-    document.getElementById("open").href = "com.tamagostudio.highlights://u/" + match[1].toLowerCase();
+    const hasCode = /^[0-9a-f]{16}$/.test(code);
+    document.getElementById("open").href = "com.tamagostudio.highlights://u/" + match[1].toLowerCase() + (hasCode ? "?i=" + code : "");
+    if (hasCode) {
+      document.getElementById("who4").textContent = handle;
+      document.getElementById("instant").hidden = false;
+    }
     document.getElementById("invite").hidden = false;
     document.getElementById("missing").hidden = true;
     document.title = handle + " invited you to Highlights";
