@@ -1,0 +1,35 @@
+# Deploys tamago.studio (S3 + CloudFront in the Highlights AWS account) on every push to main.
+# No stored keys: GitHub's OIDC token assumes a role that only this repo's main branch can use,
+# and it can only write this site's bucket and clear its CloudFront cache.
+name: Deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  id-token: write
+  contents: read
+concurrency: deploy
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      BUCKET: highlightsweb-sitee53d7754-u49zuzi08rzc
+      DISTRIBUTION: E2IGIRAUN8PS1L
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::388008393294:role/HighlightsWeb-SiteDeployB82E1D36-xClJe88cJ2Uy
+          aws-region: us-west-2
+      - name: Upload the site
+        run: |
+          aws s3 sync . "s3://$BUCKET" --delete \
+            --exclude ".git/*" --exclude ".github/*" --exclude "CNAME" --exclude ".nojekyll" \
+            --exclude ".DS_Store" --exclude ".well-known/*" --exclude "README*" \
+            --cache-control "public, max-age=300"
+          # Universal links: iOS needs this file served as JSON.
+          aws s3 cp .well-known/apple-app-site-association "s3://$BUCKET/.well-known/apple-app-site-association" \
+            --content-type application/json --cache-control "public, max-age=3600"
+      - name: Clear the CDN cache
+        run: aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths "/*"
